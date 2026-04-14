@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script>
+        /* ── Global theme loader ── */
+        (function () {
+            var saved = localStorage.getItem("pos_theme");
+            if (saved) { try { var t = JSON.parse(saved); document.documentElement.style.setProperty("--primary", t.primary); document.documentElement.style.setProperty("--primary-hover", t.hover); } catch(e) {} }
+        })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS - Inventory Management</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        
+         :root {
+            --primary: #5a67d8;
+            --bg: #f4f6f9;
+            --dark: #2d3748;
+            --white: #ffffff;
+            --danger: #e53e3e;
+            --success: #48bb78;
+            --warning: #92400e;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            background: var(--bg);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            /* Prevents the outer body from scrolling */
+        }
+        /* --- SIDEBAR NAVIGATION --- */
+        
+        .sidebar {
+            width: 250px;
+            background: var(--white);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            border-right: 1px solid #e2e8f0;
+            transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 10;
+        }
+        
+        .sidebar.collapsed {
+            width: 80px;
+        }
+        
+        .brand {
+            margin-bottom: 30px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        .brand img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            transition: 0.3s;
+        }
+        
+        .sidebar.collapsed .brand img {
+            width: 40px;
+        }
+        
+        .nav-links {
+            list-style: none;
+        }
+        
+        .nav-links li {
+            margin-bottom: 10px;
+        }
+        
+        .nav-links a {
+            text-decoration: none;
+            color: #718096;
+            padding: 12px 15px;
+            display: flex;
+            align-items: center;
+            border-radius: 8px;
+            transition: 0.2s;
+            white-space: nowrap;
+        }
+        
+        .nav-links a:hover,
+        .nav-links a.active {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .nav-links i {
+            min-width: 30px;
+            font-size: 18px;
+        }
+        
+        .sidebar.collapsed span {
+            display: none;
+        }
+        /* --- MAIN CONTENT AREA --- */
+        
+        .main {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .header {
+            background: var(--white);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e2e8f0;
+            height: 70px;
+        }
+        /* The scrollable area containing the table */
+        
+        .content {
+            padding: 30px;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        /* --- DATA TABLE STYLING --- */
+        
+        table {
+            width: 100%;
+            background: white;
+            border-collapse: collapse;
+            border-radius: 10px;
+            overflow: hidden;
+            /* Ensures the rounded corners apply to the whole table */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        
+        th,
+        td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        
+        th {
+            background: #f8fafc;
+            color: #4a5568;
+            font-weight: 600;
+        }
+        /* --- STATUS PILLS --- */
+        /* These classes are dynamically applied by JS based on stock levels */
+        
+        .status {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .green {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .red {
+            background: #fed7d7;
+            color: #822727;
+        }
+        
+        .yellow {
+            background: #fef3c7;
+            color: var(--warning);
+        }
+        /* --- BUTTONS & MODAL --- */
+        
+        .btn-add {
+            background: var(--primary);
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .modal {
+            display: none;
+            /* Hidden until triggered */
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            /* Semi-transparent backdrop */
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            /* Centers the modal vertically and horizontally */
+            padding: 25px;
+            width: 400px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+            /* Ensures padding doesn't affect total width */
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            /* Pushes buttons to the right */
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .btn-cancel {
+            background: #edf2f7;
+            color: #4a5568;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="sidebar" id="sidebar">
+        <div class="brand" onclick="toggleSidebar()">
+            <img src="img/350980067_209708485284413_3662357125511446837_n.jpg" alt="Luna's Logo">
+        </div>
+        <ul class="nav-links">
+            <li><a href="dashboard.html"><i class="fa-solid fa-gauge"></i> <span>Dashboard</span></a></li>
+            <li><a href="pos_terminal.html"><i class="fa-solid fa-cash-register"></i> <span>New Order</span></a></li>
+            <li><a href="inventory.html" class="active"><i class="fa-solid fa-box"></i> <span>Inventory</span></a></li>
+            <li><a href="salesreport.html"><i class="fa-solid fa-chart-line"></i> <span>Sales Report</span></a></li>
+            <li><a href="analytics.html"><i class="fa-solid fa-chart-pie"></i> <span>Analytics</span></a></li>
+            <li><a href="customer.html"><i class="fa-solid fa-users"></i> <span>Customers</span></a></li>
+            <li><a href="settings.html"><i class="fa-solid fa-gear"></i> <span>Settings</span></a></li>
+        </ul>
+    </nav>
+
+    <div class="main">
+        <header class="header">
+            <h2>Inventory Management</h2>
+            <button class="btn-add" onclick="openModal()">+ Add Product</button>
+        </header>
+
+        <div class="content">
+            <table id="inventoryTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="productModal" class="modal">
+        <div class="modal-content">
+            <h3>Add New Product</h3>
+            <form id="productForm">
+                <div class="form-group">
+                    <label>Product Name</label>
+                    <input type="text" id="prodName" required placeholder="e.g. Pork Sisig">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="prodCategory">
+                        <option value="Food">Food</option>
+                        <option value="Drinks">Drinks</option>
+                        <option value="Dessert">Dessert</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Price (₱)</label>
+                    <input type="number" id="prodPrice" required placeholder="0.00" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Initial Stock</label>
+                    <input type="number" id="prodStock" required placeholder="0">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn-add">Save Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STATE & LOCAL STORAGE ---
+        // LocalStorage saves string data in the user's browser that survives page reloads.
+        // 1. Try to get existing data named 'pos_products'.
+        // 2. Parse it from a string back into a Javascript Array.
+        // 3. If it doesn't exist yet (first time loading), use the fallback array below.
+        let products = JSON.parse(localStorage.getItem('pos_products')) || [{
+            id: 101,
+            name: "Tapsilog",
+            category: "Food",
+            price: 120,
+            stock: 45
+        }, {
+            id: 102,
+            name: "Mountain Dew",
+            category: "Drinks",
+            price: 150,
+            stock: 8
+        }, {
+            id: 103,
+            name: "Chicken Wings",
+            category: "Food",
+            price: 120,
+            stock: 0
+        }];
+
+        // --- RENDER LOGIC ---
+        function renderInventory() {
+            const tbody = document.getElementById('inventoryBody');
+
+            // Wipe the table body clean
+            tbody.innerHTML = '';
+
+            // Loop through each product in the array
+            products.forEach((product, index) => {
+                let statusClass = '';
+                let statusText = '';
+
+                // --- INVENTORY STATUS LOGIC ---
+                // Evaluate stock numbers and assign the correct CSS color class and text label
+                if (product.stock <= 0) {
+                    statusClass = 'red';
+                    statusText = 'Out of Stock';
+                } else if (product.stock <= 10) {
+                    statusClass = 'red'; // Note: You styled this as 'red', you might want to change it to 'yellow' based on your CSS variables!
+                    statusText = 'Low Stock';
+                } else {
+                    statusClass = 'green';
+                    statusText = 'In Stock';
+                }
+
+                // Inject the HTML row for this product
+                // Note the 'index' being passed to the deleteProduct function
+                tbody.innerHTML += `
+                    <tr>
+                        <td>#${product.id}</td>
+                        <td><strong>${product.name}</strong></td>
+                        <td>${product.category}</td>
+                        <td>₱${parseFloat(product.price).toFixed(2)}</td>
+                        <td>${product.stock}</td>
+                        <td><span class="status ${statusClass}">${statusText}</span></td>
+                        <td>
+                            <button onclick="deleteProduct(${index})" style="color:var(--danger); border:none; background:none; cursor:pointer;">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // Save the current state of the array back to the browser's localStorage
+            // We must stringify it because localStorage can only hold strings, not objects/arrays.
+            localStorage.setItem('pos_products', JSON.stringify(products));
+        }
+
+        // --- FORM SUBMISSION (CREATE) ---
+        // Instead of triggering on button click, we listen for the form's "submit" event.
+        // This ensures HTML validation (like required fields) runs first.
+        document.getElementById('productForm').onsubmit = function(e) {
+            // Prevent the default form behavior, which would reload the entire page
+            e.preventDefault();
+
+            // Build the new product object from the input fields
+            const newProduct = {
+                id: Math.floor(100 + Math.random() * 900), // Generate a random 3-digit ID
+                name: document.getElementById('prodName').value,
+                category: document.getElementById('prodCategory').value,
+                price: parseFloat(document.getElementById('prodPrice').value), // Convert string to decimal number
+                stock: parseInt(document.getElementById('prodStock').value) // Convert string to integer
+            };
+
+            // Add the new item to our array
+            products.push(newProduct);
+
+            // Update the UI and save to LocalStorage
+            renderInventory();
+
+            // Close the popup
+            closeModal();
+
+            // Reset all form fields back to empty
+            this.reset();
+        };
+
+        // --- DELETE LOGIC ---
+        // Uses the array index directly to remove an item
+        function deleteProduct(index) {
+            if (confirm('Are you sure you want to remove this item?')) {
+                // splice() modifies the array by removing 1 item starting at the given index
+                products.splice(index, 1);
+
+                // Re-render the UI and update LocalStorage to reflect the deletion
+                renderInventory();
+            }
+        }
+
+        // --- UI TOGGLES ---
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('collapsed');
+        }
+
+        // Display the modal by changing its CSS display property from 'none' to 'block'
+        function openModal() {
+            document.getElementById('productModal').style.display = 'block';
+        }
+
+        // Hide the modal
+        function closeModal() {
+            document.getElementById('productModal').style.display = 'none';
+        }
+
+        // Execute render function immediately when the page loads to display existing data
+        renderInventory();
+    </script>
+</body>
+
+</html>
